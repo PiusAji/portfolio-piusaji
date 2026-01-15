@@ -47,8 +47,19 @@ export class SceneManager {
         break;
     }
 
-    this.initializingScenes.delete(sceneType); // 🔥 Mark as complete
+    this.initializingScenes.delete(sceneType);
     console.log(`✅ ${sceneType} scene initialized successfully`);
+
+    // 🔥 ADD THIS - Force initial render after scene is initialized
+    requestAnimationFrame(() => {
+      const scene = this.getScene(sceneType);
+      const camera = this.getCamera(sceneType);
+
+      if (scene && camera) {
+        renderer.render(scene, camera);
+        console.log(`🎨 Forced initial render for ${sceneType}`);
+      }
+    });
   }
 
   getScene(sceneType: SceneType) {
