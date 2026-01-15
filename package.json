@@ -3,15 +3,32 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
+    "dev": "cross-env NODE_OPTIONS='--no-deprecation' next dev",
     "build": "next build",
     "start": "next start",
     "lint": "eslint"
   },
   "dependencies": {
-    "next": "16.0.7",
-    "react": "19.2.0",
-    "react-dom": "19.2.0"
+    "@payloadcms/db-mongodb": "^3.69.0",
+    "@payloadcms/next": "^3.69.0",
+    "@payloadcms/plugin-cloud-storage": "^3.69.0",
+    "@payloadcms/richtext-lexical": "^3.69.0",
+    "@react-three/drei": "^10.7.7",
+    "@react-three/fiber": "^9.4.2",
+    "@studio-freight/lenis": "^1.0.42",
+    "cloudinary": "^2.8.0",
+    "clsx": "^2.1.1",
+    "graphql": "^16.12.0",
+    "leva": "^0.10.1",
+    "lucide-react": "^0.562.0",
+    "motion": "^12.23.26",
+    "next": "^15.5.9",
+    "payload": "^3.69.0",
+    "react": "^19.2.3",
+    "react-dom": "^19.2.3",
+    "sharp": "^0.34.5",
+    "tailwind-merge": "^3.4.0",
+    "three": "^0.181.2"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",
