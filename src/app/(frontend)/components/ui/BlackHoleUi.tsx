@@ -1,12 +1,18 @@
 "use client";
 import React, { useEffect, useState, useRef, useMemo } from "react";
 import { EncryptedText } from "./encrypted-text";
+import { Compare } from "./compare";
+
 
 interface SceneData {
   heading: string;
   subheading?: string;
   description?: string;
-  image?: {
+  imageFirst?: {
+    url: string;
+    alt?: string;
+  } | null;
+  imageSecond?: {
     url: string;
     alt?: string;
   } | null;
@@ -34,6 +40,24 @@ const extractTextFromLexical = (lexicalData: any): string => {
   return extractText(lexicalData.root);
 };
 
+// Helper function to extract image data
+const extractImageData = (imageObj: any) => {
+  if (!imageObj || typeof imageObj !== "object") return null;
+  
+  const imageUrl =
+    imageObj.cloudinaryUrl ||
+    imageObj.url ||
+    imageObj.thumbnailURL ||
+    "";
+  
+  if (!imageUrl) return null;
+  
+  return {
+    url: imageUrl,
+    alt: imageObj.alt || "",
+  };
+};
+
 export const BlackholeHeroUI: React.FC<BlackholeHeroUIProps> = ({
   initialData,
 }) => {
@@ -41,6 +65,7 @@ export const BlackholeHeroUI: React.FC<BlackholeHeroUIProps> = ({
   const [mousePos, setMousePos] = useState({ x: 0, y: 0 });
   const [scrollProgress, setScrollProgress] = useState(0);
   const [smoothDecay, setSmoothDecay] = useState(0);
+  const [hasAnimated, setHasAnimated] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
   // Process initial data immediately (no async fetch needed)
@@ -58,26 +83,16 @@ export const BlackholeHeroUI: React.FC<BlackholeHeroUIProps> = ({
       }
     }
 
-    let imageData = null;
-    if (scene.image && typeof scene.image === "object") {
-      const imageUrl =
-        scene.image.cloudinaryUrl ||
-        scene.image.url ||
-        scene.image.thumbnailURL ||
-        "";
-      if (imageUrl) {
-        imageData = {
-          url: imageUrl,
-          alt: scene.image.alt || scene.heading,
-        };
-      }
-    }
+    // Extract both images for compare component
+    const imageFirstData = extractImageData(scene.imageFirst);
+    const imageSecondData = extractImageData(scene.imageSecond);
 
     return {
       heading: scene.heading,
       subheading: scene.subheading || "",
       description,
-      image: imageData,
+      imageFirst: imageFirstData,
+      imageSecond: imageSecondData,
     };
   }, [initialData]);
 
@@ -91,6 +106,11 @@ export const BlackholeHeroUI: React.FC<BlackholeHeroUIProps> = ({
       const progress =
         Math.min(Math.max(window.scrollY / maxScroll, 0), 0.35) / 0.35;
       setScrollProgress(progress);
+      
+      // Mark as animated once user scrolls away (progress > 0.1)
+      if (progress > 0.1 && !hasAnimated) {
+        setHasAnimated(true);
+      }
     };
 
     window.addEventListener("mousemove", handleMouseMove);
@@ -118,7 +138,7 @@ export const BlackholeHeroUI: React.FC<BlackholeHeroUIProps> = ({
       window.removeEventListener("scroll", handleScroll);
       cancelAnimationFrame(animFrame);
     };
-  }, [scrollProgress]);
+  }, [scrollProgress, hasAnimated]);
 
   const handleClick = () => {
     setIsExpanded(!isExpanded);
@@ -139,32 +159,12 @@ export const BlackholeHeroUI: React.FC<BlackholeHeroUIProps> = ({
   // Use smoothDecay instead of direct calculation for smoother transitions
   const decayIntensity = smoothDecay;
 
-  // Calculate color shift - from white to darker as we approach
-  const colorValue = Math.floor(255 * textOpacity);
-  const textColor = `rgb(${colorValue}, ${colorValue}, ${colorValue})`;
-
-  // Clip-path animation for decay effect - creates fragmenting appearance
-  const clipPathValue =
-    decayIntensity > 0.2
-      ? `polygon(
-        ${Math.max(0, 5 + decayIntensity * 20)}% ${Math.max(0, 10 - decayIntensity * 10)}%,
-        ${Math.min(100, 95 - decayIntensity * 30)}% ${Math.max(0, 5 + decayIntensity * 15)}%,
-        ${Math.min(100, 100 - decayIntensity * 25)}% ${Math.min(100, 90 - decayIntensity * 40)}%,
-        ${Math.max(0, 10 + decayIntensity * 15)}% ${Math.min(100, 95 - decayIntensity * 35)}%
-      )`
-      : "polygon(0% 0%, 100% 0%, 100% 100%, 0% 100%)";
-
-  // Mask for pixel dissolution effect - starts more gradually
-  const maskImage =
-    decayIntensity > 0.3
-      ? `linear-gradient(
-        ${45 + decayIntensity * 90}deg,
-        transparent ${Math.min(50, decayIntensity * 60)}%,
-        black ${Math.min(60, decayIntensity * 60 + 10)}%,
-        black ${Math.max(40, 100 - decayIntensity * 40)}%,
-        transparent ${Math.max(50, 100 - decayIntensity * 40 + 10)}%
-      )`
-      : "linear-gradient(0deg, black 0%, black 100%)";
+  // Simple, clean fade with subtle blur - no glitchy effects
+  const particleEffect = {
+    filter: `blur(${decayIntensity * 8}px)`,
+    opacity: 1 - decayIntensity,
+    transition: 'filter 0.05s linear, opacity 0.05s linear',
+  };
 
   return (
     <>
@@ -204,110 +204,117 @@ export const BlackholeHeroUI: React.FC<BlackholeHeroUIProps> = ({
             : "pointer-events-auto cursor-pointer"
         }`}
       >
-        {/* Heading - Top Right (but not too far) */}
+        {/* Heading - Top Right on desktop, Top Left on mobile with dark background */}
         <div
-          className={`absolute top-24 right-24 md:top-32 md:right-32 transition-all duration-700 ${
+          className={`absolute top-16 left-4 md:top-32 md:left-auto md:right-32 transition-all duration-700 ${
             isExpanded
               ? "opacity-0 scale-95 pointer-events-none"
               : "opacity-100 scale-100"
           }`}
           style={{ opacity: isExpanded ? 0 : textOpacity }}
         >
-          <div className="max-w-2xl">
-            {/* Heading with corner borders */}
-            <div className="relative inline-block">
-              <div className="absolute -top-2 -left-2 w-12 h-12 border-t-2 border-l-2 border-primary"></div>
-              <div className="absolute -bottom-2 -right-2 w-12 h-12 border-b-2 border-r-2 border-primary"></div>
-
-              <h1
-                className="text-5xl md:text-7xl font-bold px-8 py-4"
-                style={{
-                  color: textColor,
-                  opacity: textOpacity,
-                  clipPath: clipPathValue,
-                  maskImage: maskImage,
-                  WebkitMaskImage: maskImage,
-                }}
-              >
-                <EncryptedText
-                  text={sceneData.heading}
-                  revealDelayMs={20}
-                  flipDelayMs={10}
-                  encryptedClassName="text-muted-foreground"
-                  revealedClassName="text-foreground"
-                />
+          <div className="relative inline-block max-w-[calc(100vw-2rem)] md:max-w-2xl">
+            {/* Corner borders with fade effect */}
+            <div 
+              className="absolute -top-1 -left-1 w-6 h-6 md:w-12 md:h-12 border-t-2 border-l-2 border-primary"
+              style={particleEffect}
+            ></div>
+            <div 
+              className="absolute -bottom-1 -right-1 w-6 h-6 md:w-12 md:h-12 border-b-2 border-r-2 border-primary"
+              style={particleEffect}
+            ></div>
+            
+            {/* Content with dark background */}
+            <div 
+              className="px-4 py-4 md:px-8 md:py-6 space-y-2 bg-black/40 backdrop-blur-sm"
+              style={particleEffect}
+            >
+              {sceneData.subheading && (
+                <p className="text-xs md:text-sm tracking-[0.2em] md:tracking-[0.3em] text-muted-foreground uppercase">
+                  {hasAnimated ? (
+                    sceneData.subheading
+                  ) : (
+                    <EncryptedText
+                      text={sceneData.subheading}
+                      revealDelayMs={20}
+                      encryptedClassName="text-muted-foreground/30"
+                      revealedClassName="text-muted-foreground"
+                    />
+                  )}
+                </p>
+              )}
+              <h1 className="text-4xl md:text-7xl font-bold text-foreground">
+                {hasAnimated ? (
+                  sceneData.heading
+                ) : (
+                  <EncryptedText
+                    text={sceneData.heading}
+                    revealDelayMs={15}
+                    encryptedClassName="text-muted-foreground"
+                    revealedClassName="text-foreground"
+                  />
+                )}
               </h1>
             </div>
-
-            {sceneData.subheading && (
-              <p
-                className="text-lg md:text-xl tracking-widest uppercase mt-4 px-8"
-                style={{
-                  color: textColor,
-                  opacity: textOpacity * 0.8,
-                  clipPath: clipPathValue,
-                  maskImage: maskImage,
-                  WebkitMaskImage: maskImage,
-                }}
-              >
-                <EncryptedText
-                  text={sceneData.subheading}
-                  revealDelayMs={20}
-                  flipDelayMs={15}
-                  encryptedClassName="text-muted-foreground/50"
-                  revealedClassName="text-muted-foreground"
-                />
-              </p>
-            )}
           </div>
         </div>
 
-        {/* Description - Bottom Left (but not too far) */}
-        {sceneData.description && (
+       {/* Description - Bottom Left on desktop, Bottom but above menu on mobile */}
+       {sceneData.description && (
           <div
-            className={`absolute bottom-24 left-24 md:bottom-32 md:left-32 transition-all duration-700 ${
+            className={`absolute bottom-32 right-4 md:bottom-24 md:right-auto md:left-32 transition-all duration-700 ${
               isExpanded
                 ? "opacity-0 scale-95 pointer-events-none"
                 : "opacity-100 scale-100"
             }`}
             style={{ opacity: isExpanded ? 0 : textOpacity }}
           >
-            <div className="flex items-start gap-4 max-w-md">
-              <div className="flex-shrink-0 mt-1.5">
-                <div
-                  className="w-2 h-2 rounded-full bg-primary"
-                  style={{ opacity: textOpacity }}
-                ></div>
-              </div>
+            <div className="relative inline-block max-w-[calc(100vw-2rem)] md:max-w-md">
+              {/* Corner borders with fade effect */}
+              <div 
+                className="absolute -top-1 -left-1 w-6 h-6 md:w-8 md:h-8 border-t border-l border-primary/50"
+                style={particleEffect}
+              ></div>
+              <div 
+                className="absolute -bottom-1 -right-1 w-6 h-6 md:w-8 md:h-8 border-b border-r border-primary/50"
+                style={particleEffect}
+              ></div>
 
-              <p
-                className="text-sm md:text-base leading-relaxed font-mono"
-                style={{
-                  color: textColor,
-                  opacity: textOpacity * 0.7,
-                  clipPath: clipPathValue,
-                  maskImage: maskImage,
-                  WebkitMaskImage: maskImage,
-                }}
+              <div 
+                className="flex items-start gap-3 md:gap-4 p-3 md:p-4 bg-black/40 backdrop-blur-sm"
+                style={particleEffect}
               >
-                <EncryptedText
-                  text={sceneData.description}
-                  revealDelayMs={20}
-                  flipDelayMs={10}
-                  encryptedClassName="text-muted-foreground/30"
-                  revealedClassName="text-foreground/80"
-                />
-              </p>
+                <div className="flex-shrink-0 mt-1.5">
+                  <div
+                    className="w-2 h-2 rounded-full bg-primary"
+                    style={particleEffect}
+                  ></div>
+                </div>
+
+                <p className="text-sm md:text-base leading-relaxed font-mono text-foreground/90">
+                  {hasAnimated ? (
+                    sceneData.description
+                  ) : (
+                    <EncryptedText
+                      text={sceneData.description}
+                      revealDelayMs={20}
+                      flipDelayMs={10}
+                      encryptedClassName="text-muted-foreground/30"
+                      revealedClassName="text-foreground/80"
+                    />
+                  )}
+                </p>
+              </div>
             </div>
           </div>
         )}
 
-        {/* Expanded card (left side) */}
+        {/* Expanded card (bottom center on mobile, left center on desktop) */}
         <div
-          className={`absolute left-8 top-1/2 -translate-y-1/2 w-[500px] transition-all duration-700 ${
+          className={`absolute left-1/2 -translate-x-1/2 bottom-8 md:left-8 md:translate-x-0 md:top-1/2 md:-translate-y-1/2 md:bottom-auto w-[calc(100vw-2rem)] max-w-[500px] md:w-[500px] transition-all duration-700 ${
             isExpanded
-              ? "opacity-100 translate-x-0"
-              : "opacity-0 -translate-x-full pointer-events-none"
+              ? "opacity-100 scale-100"
+              : "opacity-0 scale-95 pointer-events-none"
           }`}
         >
           {/* JARVIS-style wireframe card */}
@@ -330,15 +337,31 @@ export const BlackholeHeroUI: React.FC<BlackholeHeroUIProps> = ({
 
               {/* Card content */}
               <div className="p-6 space-y-4">
-                {/* Image */}
-                {sceneData.image && (
-                  <div className="relative aspect-video overflow-hidden border border-primary/20">
-                    <img
-                      src={sceneData.image.url}
-                      alt={sceneData.image.alt || sceneData.heading}
-                      className="w-full h-full object-cover"
+                {/* Compare Component - replaces static image */}
+                {sceneData.imageFirst && sceneData.imageSecond && (
+                  <div className="relative border border-primary/20 overflow-hidden">
+                    <Compare
+                      firstImage={sceneData.imageFirst.url}
+                      secondImage={sceneData.imageSecond.url}
+                      firstImageClassName="object-cover w-full h-full object-[center_25%]"
+                      secondImageClassname="object-cover w-full h-full object-[center_20%]"
+                      className="h-[300px] w-full"
+                      autoplay={true}
+                      autoplayDuration={6000}
                     />
                     {/* Image overlay effect */}
+                    <div className="absolute inset-0 bg-gradient-to-t from-background/80 to-transparent pointer-events-none"></div>
+                  </div>
+                )}
+
+                {/* Fallback to single image if only one is provided */}
+                {sceneData.imageFirst && !sceneData.imageSecond && (
+                  <div className="relative aspect-video overflow-hidden border border-primary/20">
+                    <img
+                      src={sceneData.imageFirst.url}
+                      alt={sceneData.imageFirst.alt || sceneData.heading}
+                      className="w-full h-full object-cover"
+                    />
                     <div className="absolute inset-0 bg-gradient-to-t from-background/80 to-transparent"></div>
                   </div>
                 )}
@@ -349,6 +372,22 @@ export const BlackholeHeroUI: React.FC<BlackholeHeroUIProps> = ({
                   <h2 className="text-2xl font-bold text-foreground pl-4">
                     {sceneData.heading}
                   </h2>
+                </div>
+
+                {/* Additional Info */}
+                <div className="space-y-2 text-xs md:text-sm font-mono">
+                  <div className="flex items-center gap-2 text-muted-foreground/80">
+                    <div className="w-1 h-1 rounded-full bg-primary/50"></div>
+                    <span>Atma Jaya Yogyakarta University - IT</span>
+                  </div>
+                  <div className="flex items-center gap-2 text-muted-foreground/80">
+                    <div className="w-1 h-1 rounded-full bg-primary/50"></div>
+                    <span>Based in Denpasar, Bali</span>
+                  </div>
+                  <div className="flex items-center gap-2 text-muted-foreground/80">
+                    <div className="w-1 h-1 rounded-full bg-primary/50"></div>
+                    <span>Specializing in modern web experiences</span>
+                  </div>
                 </div>
 
                 {/* Subheading */}

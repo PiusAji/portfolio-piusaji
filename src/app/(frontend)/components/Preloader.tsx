@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useRef } from "react";
+import Image from "next/image";
 
 interface PreloaderProps {
   isContentReady: boolean;
@@ -22,7 +23,7 @@ export default function Preloader({
   const hasCompletedRef = useRef(false);
   const actualProgressRef = useRef(0);
   const animationFrameRef = useRef<number | null>(null);
-  const targetProgressRef = useRef(0); // Target for smooth fake progression
+  const targetProgressRef = useRef(0);
 
   // Update actual progress ref when props change
   useEffect(() => {
@@ -35,7 +36,6 @@ export default function Preloader({
       `📊 Actual Progress: ${actualProgress}% (Content: ${isContentReady}, Scene: ${isSceneReady})`
     );
 
-    // Update debug state asynchronously
     setTimeout(() => {
       setDebugActualProgress(actualProgress);
     }, 0);
@@ -47,13 +47,12 @@ export default function Preloader({
 
     const actual = actualProgressRef.current;
 
-    // Set target for fake progression
     if (actual === 0) {
-      targetProgressRef.current = 45; // Start with fake progress to 45%
+      targetProgressRef.current = 45;
     } else if (actual === 50) {
-      targetProgressRef.current = 95; // Fake progress to 95% while scene loads
+      targetProgressRef.current = 95;
     } else if (actual === 100) {
-      targetProgressRef.current = 100; // Real 100%
+      targetProgressRef.current = 100;
     }
 
     const animate = () => {
@@ -61,17 +60,13 @@ export default function Preloader({
         const actual = actualProgressRef.current;
         const target = targetProgressRef.current;
 
-        // Smooth progression towards target
         const diff = target - prev;
 
         if (Math.abs(diff) < 0.1) {
-          // Close enough to target
           if (actual === 100 && prev >= 99.9) {
-            // Reached 100%, trigger completion
             if (!hasCompletedRef.current) {
               hasCompletedRef.current = true;
 
-              // Use setTimeout to avoid synchronous setState
               setTimeout(() => {
                 console.log("✅ 100% reached - starting transition sequence");
                 setShowReady(true);
@@ -94,18 +89,16 @@ export default function Preloader({
           return target;
         }
 
-        // Speed varies based on where we are
         let speed;
         if (actual === 0 && prev < 45) {
-          speed = 0.05; // Slower fake initial load
+          speed = 0.05;
         } else if (actual === 50 && prev < 95) {
-          // Very slow fake progression while scene loads
           const slowdownFactor = Math.max(0.15, 1 - (prev - 50) / 45);
           speed = 0.03 * slowdownFactor;
         } else if (actual === 100) {
-          speed = 0.2; // Fast final jump to 100%
+          speed = 0.2;
         } else {
-          speed = 0.15; // Default catch-up speed
+          speed = 0.15;
         }
 
         return prev + diff * speed;
@@ -123,7 +116,6 @@ export default function Preloader({
     };
   }, [isContentReady, isSceneReady, onComplete]);
 
-  // Don't render after complete
   if (isComplete) {
     return null;
   }
@@ -138,56 +130,73 @@ export default function Preloader({
         backdropFilter: isHiding ? "blur(20px)" : "blur(0px)",
       }}
     >
-      {/* Animated background grid */}
-      <div className="absolute inset-0 opacity-10 pointer-events-none overflow-hidden">
-        <div
-          className="absolute inset-0 transition-transform duration-1000"
-          style={{
-            backgroundImage: `
-              linear-gradient(to right, currentColor 1px, transparent 1px),
-              linear-gradient(to bottom, currentColor 1px, transparent 1px)
-            `,
-            backgroundSize: "30px 30px",
-            transform: isHiding ? "scale(1.2)" : "scale(1)",
-            opacity: isHiding ? 0 : 1,
-          }}
-        />
+      {/* Corner Bracket Decorations */}
+      {/* Top Center - T shape pointing down */}
+      <div
+        className={`absolute top-6 left-1/2 -translate-x-1/2 transition-all duration-700 ${
+          isHiding ? "opacity-0 -translate-y-8" : "opacity-100"
+        }`}
+      >
+        <div className="flex flex-col items-center">
+          <div className="w-8 h-[2px] bg-primary/60"></div>
+          <div className="w-[2px] h-4 bg-primary/60"></div>
+        </div>
+      </div>
+
+      {/* Bottom Center - T shape pointing up */}
+      <div
+        className={`absolute bottom-6 left-1/2 -translate-x-1/2 transition-all duration-700 ${
+          isHiding ? "opacity-0 translate-y-8" : "opacity-100"
+        }`}
+      >
+        <div className="flex flex-col items-center">
+          <div className="w-[2px] h-4 bg-primary/60"></div>
+          <div className="w-8 h-[2px] bg-primary/60"></div>
+        </div>
+      </div>
+
+      {/* Left Center - T shape pointing right */}
+      <div
+        className={`absolute left-6 top-1/2 -translate-y-1/2 transition-all duration-700 ${
+          isHiding ? "opacity-0 -translate-x-8" : "opacity-100"
+        }`}
+      >
+        <div className="flex items-center">
+          <div className="w-[2px] h-8 bg-primary/60"></div>
+          <div className="w-4 h-[2px] bg-primary/60"></div>
+        </div>
+      </div>
+
+      {/* Right Center - T shape pointing left */}
+      <div
+        className={`absolute right-6 top-1/2 -translate-y-1/2 transition-all duration-700 ${
+          isHiding ? "opacity-0 translate-x-8" : "opacity-100"
+        }`}
+      >
+        <div className="flex items-center">
+          <div className="w-4 h-[2px] bg-primary/60"></div>
+          <div className="w-[2px] h-8 bg-primary/60"></div>
+        </div>
       </div>
 
       {/* Logo */}
       <div
-        className={`mb-12 transition-all duration-700 ${isHiding ? "scale-150 opacity-0" : "scale-100 opacity-100"}`}
+        className={`mb-6 transition-all duration-700 ${
+          isHiding ? "scale-150 opacity-0" : "scale-100 opacity-100"
+        }`}
       >
-        <div className="relative w-16 h-16 border-2 border-primary rounded-lg flex items-center justify-center">
-          {/* Corner accents */}
-          <div className="absolute -top-1 -left-1 w-4 h-4 border-t-2 border-l-2 border-primary"></div>
-          <div className="absolute -bottom-1 -right-1 w-4 h-4 border-b-2 border-r-2 border-primary"></div>
-
-          {/* Spinning inner circle */}
-          <div
-            className={`w-8 h-8 border-2 border-primary/30 border-t-primary rounded-full transition-all duration-500 ${
-              showReady ? "" : "animate-spin"
-            }`}
-          ></div>
-
-          {/* Checkmark when ready */}
-          {showReady && (
-            <div className="absolute inset-0 flex items-center justify-center">
-              <svg
-                className="w-6 h-6 text-primary animate-scale-in"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={3}
-                  d="M5 13l4 4L19 7"
-                />
-              </svg>
-            </div>
-          )}
+        <div className="relative flex items-center justify-center">
+          {/* PA Logo - Bigger */}
+          <div className={`relative transition-all duration-500 ${showReady ? "scale-110" : ""}`}>
+            <Image
+              src="/icons/icons-512.png"
+              alt="PA Logo"
+              width={120}
+              height={120}
+              className="object-contain"
+              priority
+            />
+          </div>
         </div>
       </div>
 

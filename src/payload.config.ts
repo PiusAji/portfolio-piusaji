@@ -223,12 +223,27 @@ export default buildConfig({
             features: ({ defaultFeatures }) => [...defaultFeatures],
           }),
         },
+        // ✅ UPDATED: Renamed from "image" to "imageFirst" for compare component
         {
-          name: "image",
+          name: "imageFirst",
           type: "upload",
           relationTo: "media",
           required: false,
-          label: "Optional Background Image",
+          label: "First Image (Before)",
+          admin: {
+            description: "Used as the 'before' image in compare slider",
+          },
+        },
+        // ✅ NEW: Added second image for compare component
+        {
+          name: "imageSecond",
+          type: "upload",
+          relationTo: "media",
+          required: false,
+          label: "Second Image (After)",
+          admin: {
+            description: "Used as the 'after' image in compare slider",
+          },
         },
         {
           name: "flipSentences",

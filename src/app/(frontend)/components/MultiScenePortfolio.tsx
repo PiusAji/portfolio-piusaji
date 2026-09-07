@@ -20,6 +20,7 @@ import { initializePayload } from "@/app/actions/init-payload";
 import { MarsSurfaceUI } from "./ui/MarsSurfaceUI";
 import EarthUI from "./ui/EarthUI";
 import SpaceshipCorridorUI from "./ui/SpaceshipCorridorUI";
+import SceneNav from "./ui/SceneNav";
 
 AssetPreloader.initPreloading();
 
@@ -646,6 +647,13 @@ export default function MultiScenePortfolio() {
   const config = SCENE_CONFIGS[currentScene];
   const transitionState = getTransitionState(scrollProgress);
 
+  const handleSceneNavigation = (targetScene: SceneType) => {
+    const config = SCENE_CONFIGS[targetScene];
+    const targetScroll = config.transitionStart * (TOTAL_SCROLL_HEIGHT - window.innerHeight);
+    window.scrollTo({ top: targetScroll, behavior: 'smooth' });
+  };
+   
+
   return (
     <>
       {/* Preloader - shows while loading */}
@@ -679,6 +687,14 @@ export default function MultiScenePortfolio() {
           transition: "opacity 1s ease-in-out",
         }}
       />
+
+      {!isLoading && (
+        <SceneNav
+          currentScene={currentScene}
+          scrollProgress={scrollProgress}
+          onSceneClick={handleSceneNavigation}
+        />
+      )}
 
       {/* BlackholeHeroUI Component */}
       {!isLoading &&

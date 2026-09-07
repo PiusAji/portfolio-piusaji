@@ -1,8 +1,90 @@
 "use client";
-import React, { useMemo } from "react";
-import { EncryptedText } from "./encrypted-text";
-import { ScrollFlipWords } from "./ScrollFlipWords";
-import { motion, AnimatePresence } from "framer-motion";
+import React, { useMemo, useState, useEffect } from "react";
+import { motion } from "framer-motion";
+
+// Encrypted text component
+const EncryptedText: React.FC<{
+  text: string;
+  revealDelayMs?: number;
+  flipDelayMs?: number;
+  encryptedClassName?: string;
+  revealedClassName?: string;
+}> = ({
+  text,
+  revealDelayMs = 20,
+  flipDelayMs = 10,
+  encryptedClassName = "",
+  revealedClassName = "",
+}) => {
+  const [displayText, setDisplayText] = React.useState("");
+  const chars = "!@#$%^&*()_+-=[]{}|;:,.<>?";
+
+  React.useEffect(() => {
+    let mounted = true;
+    const reveal = async () => {
+      for (let i = 0; i <= text.length; i++) {
+        if (!mounted) return;
+
+        const revealed = text.slice(0, i);
+        const encrypted = Array.from({ length: text.length - i })
+          .map(() => chars[Math.floor(Math.random() * chars.length)])
+          .join("");
+
+        setDisplayText(revealed + encrypted);
+        await new Promise((resolve) => setTimeout(resolve, revealDelayMs));
+      }
+    };
+
+    reveal();
+    return () => {
+      mounted = false;
+    };
+  }, [text, revealDelayMs]);
+
+  return (
+    <span>
+      {displayText.split("").map((char, i) => (
+        <span
+          key={i}
+          className={
+            i < text.length && displayText[i] === text[i]
+              ? revealedClassName
+              : encryptedClassName
+          }
+        >
+          {char}
+        </span>
+      ))}
+    </span>
+  );
+};
+
+// Flip words component
+const ScrollFlipWords: React.FC<{
+  sentences: string[];
+  scrollProgress: number;
+  interval: number;
+  className?: string;
+}> = ({ sentences, scrollProgress, interval, className = "" }) => {
+  const currentIndex = Math.min(
+    Math.floor((scrollProgress * 100) / interval),
+    sentences.length - 1
+  );
+
+  return (
+    <div className={className}>
+      <motion.div
+        key={currentIndex}
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        exit={{ opacity: 0, y: -20 }}
+        transition={{ duration: 0.5 }}
+      >
+        {sentences[currentIndex]}
+      </motion.div>
+    </div>
+  );
+};
 
 interface SceneData {
   heading: string;
@@ -17,7 +99,7 @@ interface SceneData {
 
 interface MarsSurfaceUIProps {
   initialData: any;
-  scrollProgress: number; // 0 to 1 for the Mars Surface scene
+  scrollProgress: number;
 }
 
 // Helper function to extract text from Lexical JSON
@@ -42,6 +124,18 @@ export const MarsSurfaceUI: React.FC<MarsSurfaceUIProps> = ({
   initialData,
   scrollProgress,
 }) => {
+  const [isMobile, setIsMobile] = useState(false);
+
+  // Detect mobile
+  useEffect(() => {
+    const checkMobile = () => {
+      setIsMobile(window.innerWidth < 768);
+    };
+    checkMobile();
+    window.addEventListener("resize", checkMobile);
+    return () => window.removeEventListener("resize", checkMobile);
+  }, []);
+
   // Process initial data
   const sceneData = useMemo(() => {
     if (!initialData) return null;
@@ -67,7 +161,7 @@ export const MarsSurfaceUI: React.FC<MarsSurfaceUIProps> = ({
       subheading: scene.subheading || "",
       description,
       flipSentences,
-      scrollTriggerInterval: 20, // Static 15% for testing
+      scrollTriggerInterval: 20,
     };
   }, [initialData]);
 
@@ -75,33 +169,25 @@ export const MarsSurfaceUI: React.FC<MarsSurfaceUIProps> = ({
     return null;
   }
 
-  // Ensure scrollProgress is a valid number
   const progress = Math.max(0, Math.min(1, scrollProgress || 0));
 
-  // Phase 1: 0-30% = Heading & Description
-  // Phase 2: 30-100% = Flip Words (70% of scene)
   const PHASE_1_END = 0.3;
 
   const isPhase1 = progress <= PHASE_1_END;
   const isPhase2 = progress > PHASE_1_END;
 
-  // Calculate opacity for phase 1 (fade out as we approach 30%)
-  // Starts fading at 25%, fully gone by 30%
   const phase1Opacity = isPhase1
     ? Math.max(0, Math.min(1, (PHASE_1_END - progress) / 0.05))
     : 0;
 
-  // Calculate flip words progress (0-1) within phase 2
   const flipWordsProgress = isPhase2
     ? (progress - PHASE_1_END) / (1 - PHASE_1_END)
     : 0;
 
-  // Calculate opacity for phase 2 (fade in from 30-35%)
   const phase2Opacity = isPhase2
     ? Math.min(1, (progress - PHASE_1_END) / 0.05)
     : 0;
 
-  // Calculate which sentence index to show
   const currentSentenceIndex = isPhase2
     ? Math.min(
         Math.floor((flipWordsProgress * 100) / sceneData.scrollTriggerInterval),
@@ -109,38 +195,40 @@ export const MarsSurfaceUI: React.FC<MarsSurfaceUIProps> = ({
       ) % sceneData.flipSentences.length
     : 0;
 
-  // Define positions for each sentence
-  // Sentence 0: top-left, Sentence 1: bottom-right, Sentence 2: bottom-left
+  // Position classes for desktop only
   const getPositionClasses = (index: number) => {
+    if (isMobile) {
+      return "top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[90%]";
+    }
+
     switch (index) {
       case 0:
-        return "top-24 left-24 md:top-32 md:left-32"; // Top left
+        return "top-24 left-24 md:top-32 md:left-32";
       case 1:
-        return "bottom-24 right-24 md:bottom-32 md:right-32"; // Bottom right
+        return "bottom-24 right-24 md:bottom-32 md:right-32";
       case 2:
-        return "bottom-24 left-24 md:bottom-32 md:left-32"; // Bottom left
+        return "bottom-24 left-24 md:bottom-32 md:left-32";
       default:
-        return "bottom-24 left-24 md:bottom-32 md:left-32"; // Default bottom left
+        return "bottom-24 left-24 md:bottom-32 md:left-32";
     }
   };
 
   return (
     <div className="fixed inset-0 z-10 pointer-events-none">
-      {/* Phase 1: Heading & Description (0-15% scroll) */}
+      {/* Phase 1: Heading & Description */}
       {progress <= PHASE_1_END && (
         <>
-          {/* Heading - Top Right */}
+          {/* Heading - Responsive */}
           <div
-            className="absolute top-24 right-24 md:top-32 md:right-32 transition-opacity duration-300"
+            className="absolute top-16 left-4 md:top-24 md:right-24 md:left-auto md:top-32 md:right-32 transition-opacity duration-300"
             style={{ opacity: phase1Opacity }}
           >
             <div className="max-w-2xl">
-              {/* Heading with corner borders */}
               <div className="relative inline-block">
-                <div className="absolute -top-2 -left-2 w-12 h-12 border-t-2 border-l-2 border-primary"></div>
-                <div className="absolute -bottom-2 -right-2 w-12 h-12 border-b-2 border-r-2 border-primary"></div>
+                <div className="absolute -top-1 -left-1 w-8 h-8 md:w-12 md:h-12 border-t-2 border-l-2 border-primary"></div>
+                <div className="absolute -bottom-1 -right-1 w-8 h-8 md:w-12 md:h-12 border-b-2 border-r-2 border-primary"></div>
 
-                <h1 className="text-4xl md:text-6xl font-bold px-8 py-4 text-foreground">
+                <h1 className="text-3xl md:text-4xl lg:text-6xl font-bold px-6 py-3 md:px-8 md:py-4 text-foreground whitespace-nowrap">
                   <EncryptedText
                     text={sceneData.heading}
                     revealDelayMs={20}
@@ -152,7 +240,7 @@ export const MarsSurfaceUI: React.FC<MarsSurfaceUIProps> = ({
               </div>
 
               {sceneData.subheading && (
-                <p className="text-base md:text-lg tracking-widest uppercase mt-4 px-8 text-muted-foreground">
+                <p className="text-xs md:text-base lg:text-lg tracking-widest uppercase mt-3 md:mt-4 px-6 md:px-8 text-muted-foreground whitespace-nowrap">
                   <EncryptedText
                     text={sceneData.subheading}
                     revealDelayMs={20}
@@ -165,13 +253,13 @@ export const MarsSurfaceUI: React.FC<MarsSurfaceUIProps> = ({
             </div>
           </div>
 
-          {/* Description - Bottom Left */}
+          {/* Description - Responsive */}
           {sceneData.description && (
             <div
-              className="absolute bottom-24 left-24 md:bottom-32 md:left-32 transition-opacity duration-300"
+              className="absolute bottom-32 left-4 right-4 md:bottom-24 md:left-24 md:bottom-32 md:left-32 md:right-auto transition-opacity duration-300"
               style={{ opacity: phase1Opacity }}
             >
-              <div className="flex items-start gap-4 max-w-xl">
+              <div className="flex items-start gap-3 md:gap-4 max-w-xl">
                 <div className="flex-shrink-0 mt-1.5">
                   <div className="w-2 h-2 rounded-full bg-primary"></div>
                 </div>
@@ -191,47 +279,56 @@ export const MarsSurfaceUI: React.FC<MarsSurfaceUIProps> = ({
         </>
       )}
 
-      {/* Phase 2: Flip Words (30-100% scroll) */}
+      {/* Phase 2: Flip Words */}
       {isPhase2 && sceneData.flipSentences.length > 0 && (
         <div
-          className={`absolute transition-all duration-700 ${getPositionClasses(currentSentenceIndex)}`}
+          className={`absolute transition-all duration-700 ${getPositionClasses(currentSentenceIndex)} ${isMobile ? "w-full flex justify-center items-center" : ""}`}
           style={{ opacity: phase2Opacity }}
-          key={currentSentenceIndex} // Force re-render on position change
+          key={currentSentenceIndex}
         >
-          <div className="flex items-start gap-4 max-w-2xl">
-            {/* Animated dot indicator */}
-            <div className="flex-shrink-0 mt-2">
-              <motion.div
-                className="w-3 h-3 rounded-full bg-primary"
-                animate={{
-                  scale: [1, 1.2, 1],
-                  opacity: [1, 0.7, 1],
-                }}
-                transition={{
-                  duration: 2,
-                  repeat: Infinity,
-                  ease: "easeInOut",
-                }}
-              />
-            </div>
-
-            {/* Flip words container */}
-            <div className="relative">
-              {/* Decorative line */}
-              <div className="absolute -left-8 top-0 w-px h-full bg-gradient-to-b from-transparent via-primary/50 to-transparent" />
-
+          {isMobile ? (
+            // Mobile: Just centered text, no dot
+            <div className="px-6">
               <ScrollFlipWords
                 sentences={sceneData.flipSentences}
                 scrollProgress={flipWordsProgress}
                 interval={sceneData.scrollTriggerInterval}
-                className="text-2xl md:text-4xl font-medium text-foreground"
+                className="text-xl font-medium text-foreground leading-snug text-center"
               />
             </div>
-          </div>
+          ) : (
+            // Desktop: Dot + text with decorative line
+            <div className="inline-flex items-start gap-4">
+              <div className="flex-shrink-0 mt-2">
+                <motion.div
+                  className="w-3 h-3 rounded-full bg-primary"
+                  animate={{
+                    scale: [1, 1.2, 1],
+                    opacity: [1, 0.7, 1],
+                  }}
+                  transition={{
+                    duration: 2,
+                    repeat: Infinity,
+                    ease: "easeInOut",
+                  }}
+                />
+              </div>
+
+              <div className="relative">
+                <div className="absolute -left-8 top-0 w-px h-full bg-gradient-to-b from-transparent via-primary/50 to-transparent" />
+                <ScrollFlipWords
+                  sentences={sceneData.flipSentences}
+                  scrollProgress={flipWordsProgress}
+                  interval={sceneData.scrollTriggerInterval}
+                  className="text-2xl md:text-4xl font-medium text-foreground leading-snug"
+                />
+              </div>
+            </div>
+          )}
         </div>
       )}
 
-      {/* Scanning line effect for atmosphere */}
+      {/* Scanning line effect */}
       <div className="absolute inset-0 overflow-hidden pointer-events-none opacity-20">
         <motion.div
           className="absolute w-full h-[2px] bg-gradient-to-r from-transparent via-primary to-transparent"
